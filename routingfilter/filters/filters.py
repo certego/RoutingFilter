@@ -12,13 +12,20 @@ from routingfilter.dictquery import DictQuery
 
 
 @functools.lru_cache(maxsize=4096)
-def _parse_network(text: str) -> tuple[int, int, int] | None:
-    """Parse a string into (IP version, first address, last address) as integers, or None if it is not a valid network. Cached, including the failures."""
+def _cached_parse_network(text: str) -> tuple[int, int, int] | None:
     try:
         network = ipaddress.ip_network(text)
     except (ValueError, TypeError):
         return None
     return network.version, int(network.network_address), int(network.broadcast_address)
+
+
+def _parse_network(text: str) -> tuple[int, int, int] | None:
+    """Parse a string into (IP version, first address, last address) as integers, or None if it is not a valid network. Cached, including the failures."""
+    # IPv6 max length is 45 + 1 (/) + 3 (max prefixlen), keep extra room for eventual scope_id
+    if len(text) > 60:
+        return None
+    return _cached_parse_network(text)
 
 
 class AbstractFilter(ABC):
